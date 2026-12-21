@@ -7,6 +7,9 @@ export const ENDPOINTS = {
     `/StationPrediction.svc/json/GetPrediction/${encodeURIComponent(stationCodes)}`,
   busStops: "/Bus.svc/json/jStops",
   busPredictions: "/NextBusService.svc/json/jPredictions",
+  busIncidents: "/Incidents.svc/json/BusIncidents",
+  railIncidents: "/Incidents.svc/json/Incidents",
+  elevatorIncidents: "/Incidents.svc/json/ElevatorIncidents",
 } as const;
 
 /** Primitive value accepted for a URL query parameter. `null` and `undefined` are omitted when building URLs. */
@@ -167,6 +170,85 @@ export interface BusStopsQuery {
   radius?: number;
 }
 
+/** A Metrobus service incident returned by the Bus Incidents endpoint. */
+export interface BusIncident {
+  /** Unique identifier for the incident. */
+  IncidentID: string;
+  /** Free-text classification of the incident (for example, `"Delay"` or `"Alert"`). */
+  IncidentType: string;
+  /** Bus routes affected by the incident. */
+  RoutesAffected: string[];
+  /** Detailed description of the incident. */
+  Description: string;
+  /** Timestamp when the incident was last updated. */
+  DateUpdated: string;
+}
+
+/** Response payload from the WMATA Bus Incidents endpoint. */
+export interface BusIncidentsResponse {
+  BusIncidents: BusIncident[];
+}
+
+/** A Metrorail service incident returned by the Rail Incidents endpoint. */
+export interface RailIncident {
+  /** Unique identifier for the incident. */
+  IncidentID: string;
+  /** Detailed description of the incident. */
+  Description: string;
+  /** Free-text classification of the incident (for example, `"Delay"` or `"Alert"`). */
+  IncidentType: string;
+  /** Semicolon-delimited list of affected rail line codes (for example, `"RD; BL;"`). */
+  LinesAffected: string;
+  /** Estimated passenger delay in minutes, when provided. */
+  PassengerDelay?: number;
+  /** Severity description for the delay, or `null` when unavailable. */
+  DelaySeverity?: string | null;
+  /** Emergency alert text, or `null` when unavailable. */
+  EmergencyText?: string | null;
+  /** Timestamp when the incident was last updated. */
+  DateUpdated: string;
+}
+
+/** Response payload from the WMATA Rail Incidents endpoint. */
+export interface RailIncidentsResponse {
+  Incidents: RailIncident[];
+}
+
+/** An elevator or escalator outage/incident returned by the Elevator Incidents endpoint. */
+export interface ElevatorIncident {
+  /** Unique unit identifier for the elevator or escalator. */
+  UnitName: string;
+  /** Type of unit (`"ELEVATOR"` or `"ESCALATOR"`). */
+  UnitType: string;
+  /** Current unit status code, if provided. */
+  UnitStatus?: string | null;
+  /** Station code where the unit is located (for example, `"A01"`). */
+  StationCode: string;
+  /** Full name of the station where the unit is located. */
+  StationName: string;
+  /** Description of the unit's location within the station. */
+  LocationDescription?: string;
+  /** Numeric symptom code for the outage. */
+  SymptomCode?: number | null;
+  /** Time of day when the unit went out of service. */
+  TimeOutOfService?: string;
+  /** Human-readable description of the symptom or outage reason. */
+  SymptomDescription?: string;
+  /** Display sort order value. */
+  DisplayOrder?: number;
+  /** Timestamp when the unit went out of service. */
+  DateOutOfServ?: string;
+  /** Timestamp when the incident was last updated. */
+  DateUpdated: string;
+  /** Estimated timestamp when the unit will return to service, or `null` if unknown. */
+  EstimatedReturnToService?: string | null;
+}
+
+/** Response payload from the WMATA Elevator Incidents endpoint. */
+export interface ElevatorIncidentsResponse {
+  ElevatorIncidents: ElevatorIncident[];
+}
+
 /** Normalized uppercase station code key, or `"UNKNOWN"` when missing. */
 export type StationCodeKey = string;
 
@@ -222,6 +304,12 @@ export interface WmataClient {
   getBusStops(query?: BusStopsQuery): Promise<BusStopsResponse>;
   /** Fetches real-time Metrobus arrival predictions for the given stop ID. */
   getBusPredictions(stopId: string): Promise<BusPredictionsResponse>;
+  /** Fetches active Metrobus incidents, optionally filtered by base route. */
+  getBusIncidents(route?: string): Promise<BusIncidentsResponse>;
+  /** Fetches active Metrorail incidents and service advisories. */
+  getRailIncidents(): Promise<RailIncidentsResponse>;
+  /** Fetches active elevator and escalator outages, optionally filtered by station code. */
+  getElevatorIncidents(stationCode?: string): Promise<ElevatorIncidentsResponse>;
   /** Performs a typed GET request against an arbitrary WMATA API path. */
   get<T = unknown>(path: string, query?: QueryParams): Promise<T>;
 }
@@ -369,6 +457,15 @@ export function createWmataClient(deps: WmataClientDeps = {}): WmataClient {
         StopID: stopId,
       });
     },
+    getBusIncidents: (route) =>
+      request<BusIncidentsResponse>(ENDPOINTS.busIncidents, {
+        Route: route,
+      }),
+    getRailIncidents: () => request<RailIncidentsResponse>(ENDPOINTS.railIncidents),
+    getElevatorIncidents: (stationCode) =>
+      request<ElevatorIncidentsResponse>(ENDPOINTS.elevatorIncidents, {
+        StationCode: stationCode,
+      }),
     get: <T = unknown>(path: string, query?: QueryParams) => request<T>(path, query),
   };
 }

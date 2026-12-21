@@ -117,6 +117,21 @@ describe("WMATA API integration", function() {
     assert.ok(Array.isArray(response.Predictions));
   });
 
+  it("fetches bus incidents", async () => {
+    const response = await client.getBusIncidents();
+    assert.ok(Array.isArray(response.BusIncidents));
+  });
+
+  it("fetches rail incidents", async () => {
+    const response = await client.getRailIncidents();
+    assert.ok(Array.isArray(response.Incidents));
+  });
+
+  it("fetches elevator incidents", async () => {
+    const response = await client.getElevatorIncidents();
+    assert.ok(Array.isArray(response.ElevatorIncidents));
+  });
+
   it("throws WmataApiError with 401/403 for an invalid API key", async () => {
     const badClient = api.createWmataClient({ apiKey: "invalid-api-key" });
     await assert.rejects(

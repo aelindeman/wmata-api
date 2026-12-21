@@ -47,6 +47,12 @@ describe("constants and endpoints", () => {
       api.ENDPOINTS.busPredictions,
       "/NextBusService.svc/json/jPredictions",
     );
+    assert.equal(api.ENDPOINTS.busIncidents, "/Incidents.svc/json/BusIncidents");
+    assert.equal(api.ENDPOINTS.railIncidents, "/Incidents.svc/json/Incidents");
+    assert.equal(
+      api.ENDPOINTS.elevatorIncidents,
+      "/Incidents.svc/json/ElevatorIncidents",
+    );
   });
 
   it("builds encoded rail predictions endpoints", () => {
@@ -502,6 +508,92 @@ describe("createWmataClient", () => {
     assert.equal(
       calls[0]!.url,
       "https://api.wmata.com/NextBusService.svc/json/jPredictions?api_key=secret&StopID=1001195",
+    );
+  });
+
+  it("fetches bus incidents with and without Route filter", async () => {
+    const payload: api.BusIncidentsResponse = {
+      BusIncidents: [
+        {
+          IncidentID: "inc-1",
+          IncidentType: "Delay",
+          RoutesAffected: ["70"],
+          Description: "Route 70 experiencing delays.",
+          DateUpdated: "2026-12-21T17:00:00",
+        },
+      ],
+    };
+    const { fetch, calls } = createMockFetch(() => makeJsonResponse(payload));
+    const client = api.createWmataClient({ apiKey: "secret", fetch });
+
+    const all = await client.getBusIncidents();
+    const filtered = await client.getBusIncidents("70");
+
+    assert.deepEqual(all, payload);
+    assert.deepEqual(filtered, payload);
+    assert.equal(
+      calls[0]!.url,
+      "https://api.wmata.com/Incidents.svc/json/BusIncidents?api_key=secret",
+    );
+    assert.equal(
+      calls[1]!.url,
+      "https://api.wmata.com/Incidents.svc/json/BusIncidents?api_key=secret&Route=70",
+    );
+  });
+
+  it("fetches rail incidents", async () => {
+    const payload: api.RailIncidentsResponse = {
+      Incidents: [
+        {
+          IncidentID: "rail-1",
+          IncidentType: "Alert",
+          LinesAffected: "RD;",
+          Description: "Red Line single tracking.",
+          DateUpdated: "2026-12-21T17:00:00",
+        },
+      ],
+    };
+    const { fetch, calls } = createMockFetch(() => makeJsonResponse(payload));
+    const client = api.createWmataClient({ apiKey: "secret", fetch });
+
+    const result = await client.getRailIncidents();
+
+    assert.deepEqual(result, payload);
+    assert.equal(
+      calls[0]!.url,
+      "https://api.wmata.com/Incidents.svc/json/Incidents?api_key=secret",
+    );
+  });
+
+  it("fetches elevator incidents with and without StationCode filter", async () => {
+    const payload: api.ElevatorIncidentsResponse = {
+      ElevatorIncidents: [
+        {
+          UnitName: "A01N01",
+          UnitType: "ESCALATOR",
+          StationCode: "A01",
+          StationName: "Metro Center, G and 12th St Entrance",
+          LocationDescription: "Escalator between mezzanine and platform",
+          SymptomDescription: "Maintenance",
+          DateUpdated: "2026-12-21T17:00:00",
+        },
+      ],
+    };
+    const { fetch, calls } = createMockFetch(() => makeJsonResponse(payload));
+    const client = api.createWmataClient({ apiKey: "secret", fetch });
+
+    const all = await client.getElevatorIncidents();
+    const filtered = await client.getElevatorIncidents("A01");
+
+    assert.deepEqual(all, payload);
+    assert.deepEqual(filtered, payload);
+    assert.equal(
+      calls[0]!.url,
+      "https://api.wmata.com/Incidents.svc/json/ElevatorIncidents?api_key=secret",
+    );
+    assert.equal(
+      calls[1]!.url,
+      "https://api.wmata.com/Incidents.svc/json/ElevatorIncidents?api_key=secret&StationCode=A01",
     );
   });
 
