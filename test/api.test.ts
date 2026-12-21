@@ -41,6 +41,7 @@ describe("constants and endpoints", () => {
   it("exports the expected default base URL and static endpoints", () => {
     assert.equal(api.BASE_URL, "https://api.wmata.com");
     assert.equal(api.ENDPOINTS.railStations, "/Rail.svc/json/jStations");
+    assert.equal(api.ENDPOINTS.railStationInfo, "/Rail.svc/json/jStationInfo");
     assert.equal(api.ENDPOINTS.busStops, "/Bus.svc/json/jStops");
     assert.equal(
       api.ENDPOINTS.busPredictions,
@@ -364,6 +365,39 @@ describe("createWmataClient", () => {
     assert.equal(
       calls[1]!.url,
       "https://api.wmata.com/Rail.svc/json/jStations?api_key=secret&LineCode=RD",
+    );
+  });
+
+  it("fetches rail station info and throws when stationCode is empty", async () => {
+    const payload: api.RailStationInfo = {
+      Code: "A01",
+      Name: "Metro Center",
+      LineCode1: "RD",
+      Lat: 38.8983144732,
+      Lon: -77.0280779971,
+      StationTogether1: "C01",
+      StationTogether2: "",
+      Address: {
+        Street: "607 13th St. NW",
+        City: "Washington",
+        State: "DC",
+        Zip: "20005",
+      },
+    };
+    const { fetch, calls } = createMockFetch(() => makeJsonResponse(payload));
+    const client = api.createWmataClient({ apiKey: "secret", fetch });
+
+    assert.throws(
+      () => client.getRailStationInfo(""),
+      /stationCode is required for getRailStationInfo\./,
+    );
+    assert.equal(calls.length, 0);
+
+    const info = await client.getRailStationInfo("A01");
+    assert.deepEqual(info, payload);
+    assert.equal(
+      calls[0]!.url,
+      "https://api.wmata.com/Rail.svc/json/jStationInfo?api_key=secret&StationCode=A01",
     );
   });
 

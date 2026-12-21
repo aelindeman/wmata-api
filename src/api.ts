@@ -2,6 +2,7 @@ export const BASE_URL = "https://api.wmata.com";
 
 export const ENDPOINTS = {
   railStations: "/Rail.svc/json/jStations",
+  railStationInfo: "/Rail.svc/json/jStationInfo",
   railPredictions: (stationCodes = "All"): string =>
     `/StationPrediction.svc/json/GetPrediction/${encodeURIComponent(stationCodes)}`,
   busStops: "/Bus.svc/json/jStops",
@@ -55,6 +56,28 @@ export interface RailStation {
 /** Response payload from the WMATA Rail Stations endpoint. */
 export interface RailStationsResponse {
   Stations: RailStation[];
+}
+
+/** Street address metadata for a Metrorail station. */
+export interface StationAddress {
+  /** Street address of the station. */
+  Street: string;
+  /** City where the station is located. */
+  City: string;
+  /** Two-letter state abbreviation (`"DC"`, `"MD"`, or `"VA"`). */
+  State: string;
+  /** Postal ZIP code of the station. */
+  Zip: string;
+}
+
+/** Detailed information about a single Metrorail station returned by the Station Information endpoint. */
+export interface RailStationInfo extends RailStation {
+  /** Physical street address of the station. */
+  Address?: StationAddress;
+  /** Linked station code for multi-level transfer stations, or empty string if none. */
+  StationTogether1?: string;
+  /** Second linked station code for multi-level transfer stations, or empty string if none. */
+  StationTogether2?: string;
 }
 
 /** A real-time Metrorail train prediction returned by the Station Prediction endpoint. */
@@ -184,6 +207,8 @@ export class WmataApiError extends Error {
 export interface WmataClient {
   /** Fetches Metrorail stations, optionally filtered by a two-letter line code. */
   getRailStations(lineCode?: string): Promise<RailStationsResponse>;
+  /** Fetches detailed information for a single Metrorail station by station code. */
+  getRailStationInfo(stationCode: string): Promise<RailStationInfo>;
   /** Fetches real-time Metrorail predictions for one or more stations (or `"All"`). */
   getRailPredictions(
     stationCodes?: string | readonly string[],
@@ -319,6 +344,14 @@ export function createWmataClient(deps: WmataClientDeps = {}): WmataClient {
       request<RailStationsResponse>(ENDPOINTS.railStations, {
         LineCode: lineCode,
       }),
+    getRailStationInfo: (stationCode) => {
+      if (!stationCode) {
+        throw new Error("stationCode is required for getRailStationInfo.");
+      }
+      return request<RailStationInfo>(ENDPOINTS.railStationInfo, {
+        StationCode: stationCode,
+      });
+    },
     getRailPredictions: (stationCodes = "All", options = {}) => fetchRailPredictions(stationCodes, options),
     getRailPredictionsByPlatform: ({ stationCodes = "All", group, line }) =>
       fetchRailPredictions(stationCodes, { group, line }),
