@@ -1,0 +1,10 @@
+.DS_Store
+._*
+.husky/_/
+.pnp.cjs
+.pnp.loader.mjs
+.yarn/
+coverage/
+dist/
+fnox.local.toml
+node_modules/

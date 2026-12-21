@@ -1,0 +1,8 @@
+#!/bin/sh
+
+set -eu
+
+mise run format --staged
+git update-index --again
+
+mise run lint

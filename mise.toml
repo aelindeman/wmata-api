@@ -1,0 +1,28 @@
+[tools]
+dprint = "latest"
+fnox = "latest"
+node = "lts"
+yarn = "1"
+
+[tasks.install]
+run = "yarn install --frozen-lockfile && yarn prepare"
+
+[tasks.format]
+run = "dprint fmt"
+alias = ["fmt"]
+raw_args = true
+
+[tasks.lint]
+run = "yarn lint"
+
+[tasks.typecheck]
+run = "yarn typecheck"
+
+[tasks.test]
+run = "yarn test"
+
+[tasks.test-integration]
+run = "fnox exec -- yarn test:integration"
+
+[tasks.build]
+run = "yarn build"
