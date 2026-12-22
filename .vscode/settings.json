@@ -1,0 +1,5 @@
+{
+  "editor.defaultFormatter": "dprint.dprint",
+  "mochaExplorer.files": ["test/**/*.ts"],
+  "mochaExplorer.ignore": ["test/integration/**/*.ts"],
+}
