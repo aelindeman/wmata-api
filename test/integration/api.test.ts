@@ -57,6 +57,19 @@ describe("WMATA API integration", function() {
     assert.equal(info.Address.State, "DC");
   });
 
+  it("fetches rail station times for a single station", async () => {
+    const response = await client.getRailStationTimes("A01");
+    assert.ok(Array.isArray(response.StationTimes));
+    assert.equal(response.StationTimes.length, 1);
+
+    const station = response.StationTimes[0]!;
+    assert.equal(station.Code, "A01");
+    assert.equal(station.StationName, "Metro Center");
+    assert.equal(typeof station.Monday.OpeningTime, "string");
+    assert.ok(Array.isArray(station.Monday.FirstTrains));
+    assert.ok(Array.isArray(station.Monday.LastTrains));
+  });
+
   it("fetches rail predictions for a single station and groups them by platform", async () => {
     const response = await client.getRailPredictions("A01");
     assert.ok(Array.isArray(response.Trains));

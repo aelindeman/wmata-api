@@ -3,6 +3,7 @@ export const BASE_URL = "https://api.wmata.com";
 export const ENDPOINTS = {
   railStations: "/Rail.svc/json/jStations",
   railStationInfo: "/Rail.svc/json/jStationInfo",
+  railStationTimes: "/Rail.svc/json/jStationTimes",
   railPredictions: (stationCodes = "All"): string =>
     `/StationPrediction.svc/json/GetPrediction/${encodeURIComponent(stationCodes)}`,
   busStops: "/Bus.svc/json/jStops",
@@ -81,6 +82,51 @@ export interface RailStationInfo extends RailStation {
   StationTogether1?: string;
   /** Second linked station code for multi-level transfer stations, or empty string if none. */
   StationTogether2?: string;
+}
+
+/** A scheduled first or last train departure time for a Metrorail station. */
+export interface StationTrainTime {
+  /** Scheduled train time in `HH:MM` format (24-hour clock). */
+  Time: string;
+  /** Station code of the train's destination. */
+  DestinationStation: string;
+}
+
+/** Daily opening time and first/last train schedules for a Metrorail station. */
+export interface StationDaySchedule {
+  /** Scheduled station opening time in `HH:MM` format. */
+  OpeningTime: string;
+  /** First scheduled trains departing the station. */
+  FirstTrains: StationTrainTime[];
+  /** Last scheduled trains departing the station. */
+  LastTrains: StationTrainTime[];
+}
+
+/** Weekly opening and first/last train schedule for a Metrorail station. */
+export interface RailStationTimes {
+  /** Unique station code (for example, `"A01"` for Metro Center). */
+  Code: string;
+  /** Full name of the station. */
+  StationName: string;
+  /** Schedule for Monday. */
+  Monday: StationDaySchedule;
+  /** Schedule for Tuesday. */
+  Tuesday: StationDaySchedule;
+  /** Schedule for Wednesday. */
+  Wednesday: StationDaySchedule;
+  /** Schedule for Thursday. */
+  Thursday: StationDaySchedule;
+  /** Schedule for Friday. */
+  Friday: StationDaySchedule;
+  /** Schedule for Saturday. */
+  Saturday: StationDaySchedule;
+  /** Schedule for Sunday. */
+  Sunday: StationDaySchedule;
+}
+
+/** Response payload from the WMATA Rail Station Times endpoint. */
+export interface RailStationTimesResponse {
+  StationTimes: RailStationTimes[];
 }
 
 /** A real-time Metrorail train prediction returned by the Station Prediction endpoint. */
@@ -291,6 +337,8 @@ export interface WmataClient {
   getRailStations(lineCode?: string): Promise<RailStationsResponse>;
   /** Fetches detailed information for a single Metrorail station by station code. */
   getRailStationInfo(stationCode: string): Promise<RailStationInfo>;
+  /** Fetches opening and first/last train times for Metrorail stations, optionally filtered by station code. */
+  getRailStationTimes(stationCode?: string): Promise<RailStationTimesResponse>;
   /** Fetches real-time Metrorail predictions for one or more stations (or `"All"`). */
   getRailPredictions(
     stationCodes?: string | readonly string[],
@@ -440,6 +488,10 @@ export function createWmataClient(deps: WmataClientDeps = {}): WmataClient {
         StationCode: stationCode,
       });
     },
+    getRailStationTimes: (stationCode) =>
+      request<RailStationTimesResponse>(ENDPOINTS.railStationTimes, {
+        StationCode: stationCode,
+      }),
     getRailPredictions: (stationCodes = "All", options = {}) => fetchRailPredictions(stationCodes, options),
     getRailPredictionsByPlatform: ({ stationCodes = "All", group, line }) =>
       fetchRailPredictions(stationCodes, { group, line }),

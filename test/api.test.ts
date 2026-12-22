@@ -42,6 +42,7 @@ describe("constants and endpoints", () => {
     assert.equal(api.BASE_URL, "https://api.wmata.com");
     assert.equal(api.ENDPOINTS.railStations, "/Rail.svc/json/jStations");
     assert.equal(api.ENDPOINTS.railStationInfo, "/Rail.svc/json/jStationInfo");
+    assert.equal(api.ENDPOINTS.railStationTimes, "/Rail.svc/json/jStationTimes");
     assert.equal(api.ENDPOINTS.busStops, "/Bus.svc/json/jStops");
     assert.equal(
       api.ENDPOINTS.busPredictions,
@@ -404,6 +405,45 @@ describe("createWmataClient", () => {
     assert.equal(
       calls[0]!.url,
       "https://api.wmata.com/Rail.svc/json/jStationInfo?api_key=secret&StationCode=A01",
+    );
+  });
+
+  it("fetches rail station times with and without StationCode filter", async () => {
+    const daySchedule: api.StationDaySchedule = {
+      OpeningTime: "04:53",
+      FirstTrains: [{ Time: "05:03", DestinationStation: "A15" }],
+      LastTrains: [{ Time: "00:11", DestinationStation: "A15" }],
+    };
+    const payload: api.RailStationTimesResponse = {
+      StationTimes: [
+        {
+          Code: "A01",
+          StationName: "Metro Center",
+          Monday: daySchedule,
+          Tuesday: daySchedule,
+          Wednesday: daySchedule,
+          Thursday: daySchedule,
+          Friday: daySchedule,
+          Saturday: daySchedule,
+          Sunday: daySchedule,
+        },
+      ],
+    };
+    const { fetch, calls } = createMockFetch(() => makeJsonResponse(payload));
+    const client = api.createWmataClient({ apiKey: "secret", fetch });
+
+    const all = await client.getRailStationTimes();
+    const filtered = await client.getRailStationTimes("A01");
+
+    assert.deepEqual(all, payload);
+    assert.deepEqual(filtered, payload);
+    assert.equal(
+      calls[0]!.url,
+      "https://api.wmata.com/Rail.svc/json/jStationTimes?api_key=secret",
+    );
+    assert.equal(
+      calls[1]!.url,
+      "https://api.wmata.com/Rail.svc/json/jStationTimes?api_key=secret&StationCode=A01",
     );
   });
 
