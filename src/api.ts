@@ -2,6 +2,7 @@ export const BASE_URL = "https://api.wmata.com";
 
 export const ENDPOINTS = {
   railStations: "/Rail.svc/json/jStations",
+  railStationEntrances: "/Rail.svc/json/jStationEntrances",
   railStationInfo: "/Rail.svc/json/jStationInfo",
   railStationTimes: "/Rail.svc/json/jStationTimes",
   railPredictions: (stationCodes = "All"): string =>
@@ -55,6 +56,45 @@ export interface RailStation {
   Lat?: number;
   /** Longitude coordinate of the station. */
   Lon?: number;
+  /** Street address metadata, when returned by the endpoint. */
+  Address?: StationAddress;
+  /** Linked station code for multi-level transfer stations, or empty string if none. */
+  StationTogether1?: string;
+  /** Second linked station code for multi-level transfer stations, or empty string if none. */
+  StationTogether2?: string;
+}
+
+/** Geographic filter parameters for querying Metrorail station entrances. */
+export interface RailStationEntrancesQuery {
+  /** Center latitude for the search area. */
+  lat?: number;
+  /** Center longitude for the search area. */
+  lon?: number;
+  /** Search radius in meters around `lat` and `lon`. */
+  radius?: number;
+}
+
+/** A Metrorail station entrance returned by the Station Entrances endpoint. */
+export interface RailStationEntrance {
+  /** Unique entrance identifier, if provided. */
+  ID?: string;
+  /** Display name of the entrance. */
+  Name: string;
+  /** Primary station code served by this entrance. */
+  StationCode1: string;
+  /** Secondary station code served by this entrance, if any. */
+  StationCode2?: string | null;
+  /** Additional description of the entrance location. */
+  Description?: string;
+  /** Latitude coordinate of the entrance. */
+  Lat: number;
+  /** Longitude coordinate of the entrance. */
+  Lon: number;
+}
+
+/** Response payload from the WMATA Station Entrances endpoint. */
+export interface RailStationEntrancesResponse {
+  Entrances: RailStationEntrance[];
 }
 
 /** Response payload from the WMATA Rail Stations endpoint. */
@@ -137,6 +177,8 @@ export interface RailPrediction {
   Destination?: string;
   /** Destination station code, or `null` when unavailable. */
   DestinationCode?: string | null;
+  /** Full destination station name, when provided. */
+  DestinationName?: string;
   /** Track/platform group identifier (`"1"` or `"2"`). */
   Group?: PlatformGroup | string;
   /** Two-letter rail line code (for example, `"RD"`). */
@@ -335,6 +377,8 @@ export class WmataApiError extends Error {
 export interface WmataClient {
   /** Fetches Metrorail stations, optionally filtered by a two-letter line code. */
   getRailStations(lineCode?: string): Promise<RailStationsResponse>;
+  /** Fetches Metrorail station entrances, optionally filtered by geographic area. */
+  getRailStationEntrances(query?: RailStationEntrancesQuery): Promise<RailStationEntrancesResponse>;
   /** Fetches detailed information for a single Metrorail station by station code. */
   getRailStationInfo(stationCode: string): Promise<RailStationInfo>;
   /** Fetches opening and first/last train times for Metrorail stations, optionally filtered by station code. */
@@ -389,22 +433,34 @@ export function buildWmataUrl(
 ): string {
   const baseUrl = (options.baseUrl ?? BASE_URL).replace(/\/+$/, "");
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
-  const url = new URL(`${baseUrl}${normalizedPath}`);
 
-  const apiKey = options.apiKey ?? process.env.WMATA_API_KEY;
+  const envApiKey = typeof process !== "undefined" ? process.env?.WMATA_API_KEY : undefined;
+  const apiKey = options.apiKey ?? envApiKey;
   if (!apiKey) {
     throw new Error("Missing WMATA API key. Set WMATA_API_KEY or pass apiKey.");
   }
 
-  url.searchParams.set("api_key", apiKey);
+  if (typeof URL === "function") {
+    const url = new URL(`${baseUrl}${normalizedPath}`);
+    url.searchParams.set("api_key", apiKey);
 
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== undefined && value !== null && value !== "") {
+        url.searchParams.set(key, String(value));
+      }
+    }
+
+    return url.toString();
+  }
+
+  const params = [`api_key=${encodeURIComponent(apiKey)}`];
   for (const [key, value] of Object.entries(query)) {
     if (value !== undefined && value !== null && value !== "") {
-      url.searchParams.set(key, String(value));
+      params.push(`${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`);
     }
   }
 
-  return url.toString();
+  return `${baseUrl}${normalizedPath}?${params.join("&")}`;
 }
 
 export function createWmataClient(deps: WmataClientDeps = {}): WmataClient {
@@ -419,15 +475,19 @@ export function createWmataClient(deps: WmataClientDeps = {}): WmataClient {
 
   async function request<T>(path: string, query: QueryParams = {}): Promise<T> {
     const url = buildWmataUrl(path, query, { apiKey, baseUrl });
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const hasAbort = typeof AbortController === "function"
+      && typeof setTimeout === "function"
+      && typeof clearTimeout === "function";
+    const controller = hasAbort ? new AbortController() : undefined;
+    const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : undefined;
 
     try {
-      const response = await fetchFn(url, {
+      const init: RequestInit = {
         method: "GET",
         headers: { Accept: "application/json" },
-        signal: controller.signal,
-      });
+        ...(controller ? { signal: controller.signal } : {}),
+      };
+      const response = await fetchFn(url, init);
 
       const rawText = await response.text();
       let data: unknown = null;
@@ -458,7 +518,9 @@ export function createWmataClient(deps: WmataClientDeps = {}): WmataClient {
       const message = err instanceof Error ? err.message : "Network error calling WMATA API";
       throw new WmataApiError(message, { url });
     } finally {
-      clearTimeout(timer);
+      if (timer !== undefined) {
+        clearTimeout(timer);
+      }
     }
   }
 
@@ -479,6 +541,12 @@ export function createWmataClient(deps: WmataClientDeps = {}): WmataClient {
     getRailStations: (lineCode) =>
       request<RailStationsResponse>(ENDPOINTS.railStations, {
         LineCode: lineCode,
+      }),
+    getRailStationEntrances: ({ lat, lon, radius } = {}) =>
+      request<RailStationEntrancesResponse>(ENDPOINTS.railStationEntrances, {
+        lat,
+        lon,
+        radius,
       }),
     getRailStationInfo: (stationCode) => {
       if (!stationCode) {

@@ -41,6 +41,10 @@ describe("constants and endpoints", () => {
   it("exports the expected default base URL and static endpoints", () => {
     assert.equal(api.BASE_URL, "https://api.wmata.com");
     assert.equal(api.ENDPOINTS.railStations, "/Rail.svc/json/jStations");
+    assert.equal(
+      api.ENDPOINTS.railStationEntrances,
+      "/Rail.svc/json/jStationEntrances",
+    );
     assert.equal(api.ENDPOINTS.railStationInfo, "/Rail.svc/json/jStationInfo");
     assert.equal(api.ENDPOINTS.railStationTimes, "/Rail.svc/json/jStationTimes");
     assert.equal(api.ENDPOINTS.busStops, "/Bus.svc/json/jStops");
@@ -192,6 +196,47 @@ describe("buildWmataUrl", () => {
     assert.equal(url.searchParams.has("empty"), false);
     assert.equal(url.searchParams.has("missing"), false);
     assert.equal(url.searchParams.has("nothing"), false);
+  });
+
+  it("falls back cleanly when URL and process globals are unavailable", () => {
+    const originalUrl = globalThis.URL;
+    const originalProcess = globalThis.process;
+    Object.defineProperty(globalThis, "URL", {
+      value: undefined,
+      configurable: true,
+      writable: true,
+    });
+    Object.defineProperty(globalThis, "process", {
+      value: undefined,
+      configurable: true,
+      writable: true,
+    });
+    try {
+      const url = api.buildWmataUrl(
+        "/Rail.svc/json/jStationEntrances",
+        { lat: 38.8977, lon: -77.0365, radius: 0, empty: "", skip: undefined },
+        { apiKey: "test key" },
+      );
+      assert.equal(
+        url,
+        "https://api.wmata.com/Rail.svc/json/jStationEntrances?api_key=test%20key&lat=38.8977&lon=-77.0365&radius=0",
+      );
+      assert.throws(
+        () => api.buildWmataUrl("/Rail.svc/json/jStations"),
+        /Missing WMATA API key\. Set WMATA_API_KEY or pass apiKey\./,
+      );
+    } finally {
+      Object.defineProperty(globalThis, "URL", {
+        value: originalUrl,
+        configurable: true,
+        writable: true,
+      });
+      Object.defineProperty(globalThis, "process", {
+        value: originalProcess,
+        configurable: true,
+        writable: true,
+      });
+    }
   });
 });
 
@@ -373,6 +418,86 @@ describe("createWmataClient", () => {
       calls[1]!.url,
       "https://api.wmata.com/Rail.svc/json/jStations?api_key=secret&LineCode=RD",
     );
+  });
+
+  it("fetches rail station entrances with optional query parameters", async () => {
+    const payload: api.RailStationEntrancesResponse = {
+      Entrances: [
+        {
+          ID: "1",
+          Name: "G & 12th St NW",
+          StationCode1: "A01",
+          StationCode2: "C01",
+          Lat: 38.8983,
+          Lon: -77.0281,
+        },
+      ],
+    };
+    const { fetch, calls } = createMockFetch(() => makeJsonResponse(payload));
+    const client = api.createWmataClient({ apiKey: "secret", fetch });
+
+    const all = await client.getRailStationEntrances();
+    const nearby = await client.getRailStationEntrances({
+      lat: 38.8983,
+      lon: -77.0281,
+      radius: 0,
+    });
+
+    assert.deepEqual(all, payload);
+    assert.deepEqual(nearby, payload);
+    assert.equal(
+      calls[0]!.url,
+      "https://api.wmata.com/Rail.svc/json/jStationEntrances?api_key=secret",
+    );
+    assert.equal(
+      calls[1]!.url,
+      "https://api.wmata.com/Rail.svc/json/jStationEntrances?api_key=secret&lat=38.8983&lon=-77.0281&radius=0",
+    );
+  });
+
+  it("works when AbortController and timers are unavailable", async () => {
+    const originalAbortController = globalThis.AbortController;
+    const originalSetTimeout = globalThis.setTimeout;
+    const originalClearTimeout = globalThis.clearTimeout;
+    Object.defineProperty(globalThis, "AbortController", {
+      value: undefined,
+      configurable: true,
+      writable: true,
+    });
+    Object.defineProperty(globalThis, "setTimeout", {
+      value: undefined,
+      configurable: true,
+      writable: true,
+    });
+    Object.defineProperty(globalThis, "clearTimeout", {
+      value: undefined,
+      configurable: true,
+      writable: true,
+    });
+    try {
+      const { fetch, calls } = createMockFetch(() => makeJsonResponse({ Stations: [] }));
+      const client = api.createWmataClient({ apiKey: "secret", fetch });
+      const data = await client.getRailStations();
+      assert.deepEqual(data, { Stations: [] });
+      assert.equal(calls.length, 1);
+      assert.equal(calls[0]!.init?.signal, undefined);
+    } finally {
+      Object.defineProperty(globalThis, "AbortController", {
+        value: originalAbortController,
+        configurable: true,
+        writable: true,
+      });
+      Object.defineProperty(globalThis, "setTimeout", {
+        value: originalSetTimeout,
+        configurable: true,
+        writable: true,
+      });
+      Object.defineProperty(globalThis, "clearTimeout", {
+        value: originalClearTimeout,
+        configurable: true,
+        writable: true,
+      });
+    }
   });
 
   it("fetches rail station info and throws when stationCode is empty", async () => {
