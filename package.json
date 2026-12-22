@@ -1,5 +1,6 @@
 {
   "name": "@aelindeman/wmata-api",
+  "version": "0.1.0",
   "repository": {
     "url": "https://github.com/aelindeman/wmata-api"
   },
@@ -9,6 +10,14 @@
     "url": "https://github.com/aelindeman"
   },
   "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/src/api.d.ts",
+      "default": "./src/api.ts"
+    }
+  },
+  "main": "./dist/src/api.js",
+  "types": "./dist/src/api.d.ts",
   "scripts": {
     "build": "tsc",
     "lint": "eslint .",
