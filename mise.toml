@@ -26,3 +26,11 @@ run = "fnox exec -- yarn test:integration"
 
 [tasks.build]
 run = "yarn build"
+
+[tasks.run-example]
+usage = '''
+arg "<example>" help="Which example to run"
+arg "[args]" help="Additional arguments" var=#true
+'''
+run = "fnox exec -- node --import tsx examples/${usage_example?}/index.ts ${usage_args}"
+quiet = true

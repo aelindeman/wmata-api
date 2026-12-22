@@ -18,7 +18,6 @@
         "tsx"
       ],
       "program": "${workspaceFolder}/examples/${input:exampleName}/index.ts",
-      "console": "integratedTerminal",
       "skipFiles": [
         "<node_internals>/**",
         "${workspaceFolder}/node_modules/**"
