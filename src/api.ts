@@ -433,12 +433,7 @@ export function buildWmataUrl(
 ): string {
   const baseUrl = (options.baseUrl ?? BASE_URL).replace(/\/+$/, "");
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
-
-  const envApiKey = typeof process !== "undefined" ? process.env?.WMATA_API_KEY : undefined;
-  const apiKey = options.apiKey ?? envApiKey;
-  if (!apiKey) {
-    throw new Error("Missing WMATA API key. Set WMATA_API_KEY or pass apiKey.");
-  }
+  const apiKey = options.apiKey ?? process.env.WMATA_API_KEY ?? "";
 
   if (typeof URL === "function") {
     const url = new URL(`${baseUrl}${normalizedPath}`);
