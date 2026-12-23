@@ -2,10 +2,10 @@
 dprint = "latest"
 fnox = "latest"
 node = "lts"
-yarn = "1"
+yarn = "4"
 
 [tasks.install]
-run = "yarn install --frozen-lockfile && yarn prepare"
+run = "yarn install && yarn prepare"
 
 [tasks.format]
 run = "dprint fmt"
